@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>চু*D ও লিং পং — 4×4 Pro (Smarter Bot)</title>
+<style>
+  body{font-family:"Noto Sans Bengali",sans-serif;display:flex;align-items:center;justify-content:center;background:#e0f7fa;min-height:100vh;margin:0;}
+  .container{background:white;padding:22px;border-radius:16px;width:420px;max-width:95%;box-shadow:0 8px 40px rgba(0,0,0,0.15);text-align:center;}
+  h2{margin:0;font-size:22px;color:#00796b;}
+  .toprow{display:flex;gap:8px;justify-content:center;align-items:center;margin-top:10px;}
+  .toggle{display:flex;align-items:center;gap:8px;font-size:14px;color:#00695c;}
+  .board{margin-top:16px;display:grid;grid-template-columns:repeat(4,1fr);gap:10px;}
+  .cell{height:75px;background:#ffffff;border:2px solid #b2dfdb;border-radius:12px;display:flex;justify-content:center;align-items:center;font-size:20px;cursor:pointer;transition:0.2s;user-select:none;box-shadow:0 2px 6px rgba(0,0,0,0.08);}
+  .cell:hover{transform:scale(1.06);box-shadow:0 4px 12px rgba(0,0,0,0.12);}
+  .bounce{animation:bounce 0.28s;}
+  @keyframes bounce{0%{transform:scale(1);}50%{transform:scale(1.30);}100%{transform:scale(1);}}
+  .winner{background:#c8e6c9 !important;border-color:#388e3c !important;font-weight:bold;animation:flashGlow 0.7s infinite alternate;}
+  @keyframes flashGlow{0%{box-shadow:0 0 8px #81c784; transform:scale(1);}50%{box-shadow:0 0 20px #66bb6a; transform:scale(1.03);}100%{box-shadow:0 0 8px #81c784; transform:scale(1);}}
+  .popup{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.55);display:flex;justify-content:center;align-items:center;display:none;z-index:10;}
+  .popup-box{background:white;padding:18px;border-radius:12px;text-align:center;width:280px;box-shadow:0 6px 20px rgba(0,0,0,0.2);animation:popupScale 0.22s;}
+  @keyframes popupScale{0%{transform:scale(0.76); opacity:0;}100%{transform:scale(1); opacity:1;}}
+  .btn{padding:10px 14px;margin:6px 6px 0 6px;border-radius:10px;border:0;background:#00796b;color:white;cursor:pointer;font-size:15px;transition:0.18s;}
+  .btn:hover{background:#004d40;}
+  .choice{display:block;margin:8px 0;padding:10px;background:#b2dfdb;border-radius:10px;cursor:pointer;font-weight:bold;transition:0.15s;}
+  .choice:hover{background:#80cbc4;}
+  .turn{margin-top:12px;font-weight:bold;font-size:16px;color:#00796b;transition:0.2s;}
+  #status{color:#d32f2f;font-weight:bold;margin-top:8px;}
+  #winPopup{display:none;position:fixed;top:0; left:0; right:0; bottom:0;background:rgba(0,0,0,0.5);justify-content:center;align-items:center;flex-direction:column;z-index:20;}
+  #winImg{width:200px;animation:floatUp 1.6s ease forwards;margin-bottom:14px;}
+  @keyframes floatUp{0%{transform:translateY(80px); opacity:0;}50%{transform:translateY(-10px); opacity:1;}100%{transform:translateY(-50px); opacity:1;}}
+  .small{font-size:12px;color:#555;margin-left:6px;}
+  .control-row{display:flex;justify-content:space-between;align-items:center;margin-top:12px;gap:8px;}
+  .muted{opacity:0.85;font-size:13px;color:#666;}
+  .switch{width:44px;height:24px;background:#bdbdbd;border-radius:14px;position:relative;cursor:pointer;transition:0.18s}
+  .knob{position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:white;box-shadow:0 2px 6px rgba(0,0,0,0.18);transition:0.18s}
+  .on{background:#66bb6a}
+  .knob.on{left:22px}
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h2>চু*D ও লিং পং</h2>
+
+  <div class="toprow">
+    <div class="toggle">
+      <div style="font-weight:600;color:#00796b;margin-right:8px;">Bot:</div>
+      <div id="botSwitch" class="switch on" onclick="toggleBot()">
+        <div id="botKnob" class="knob on"></div>
+      </div>
+      <div class="small" id="botLabel">ON</div>
+    </div>
+    <div style="width:12px"></div>
+    <button class="btn" onclick="resetBoard()" title="Reset খেলাটা">রিসেট</button>
+  </div>
+
+  <div class="turn" id="turnIndicator">Player 1 এর পালা 🔵</div>
+
+  <div id="board" class="board"></div>
+
+  <h3 id="status"></h3>
+
+  <div class="control-row">
+    <div class="muted">Bot delay: <span id="delayLabel">600ms</span></div>
+    <input id="delayRange" type="range" min="0" max="1500" step="50" value="600" style="width:48%;" oninput="updateDelay(this.value)">
+  </div>
+</div>
+
+<!-- Word Selection Popup -->
+<div id="popup" class="popup">
+  <div class="popup-box">
+    <h3>একটি শব্দ বেছে নিন</h3>
+    <span class="choice" onclick="selectWord('চু/দ')">চু/দ</span>
+    <span class="choice" onclick="selectWord('লিং')">লিং</span>
+    <span class="choice" onclick="selectWord('পং')">পং</span>
+    <button class="btn" style="background:#d32f2f" onclick="closePopup()">বাতিল</button>
+  </div>
+</div>
+
+<!-- Victory Image Popup -->
+<div id="winPopup">
+  <img id="winImg" src="victory.png" alt="Victory">
+  <button class="btn" onclick="closeWinPopup()">আবার খেলুন</button>
+</div>
+
+<!-- Sounds (optional) -->
+<audio id="winSound" src="cdlpng.mp3"></audio>
+<audio id="turnSound" src="pop.mp3"></audio>
+
+<script>
+/* ====== Game State ====== */
+let board = Array.from({length:4},()=>Array(4).fill(''));
+let cellPlayer = Array.from({length:4},()=>Array(4).fill(0));
+let selectedCell = null;
+let currentPlayer = 1; // 1 = human, 2 = bot
+let gameOver = false;
+const seq = ["চু/দ","লিং","পং"];
+
+/* ====== Bot Config ====== */
+let botEnabled = true;
+let botDelay = 600; // ms
+
+/* ====== DOM ====== */
+const boardEl = document.getElementById("board");
+const turnIndicator = document.getElementById("turnIndicator");
+const statusEl = document.getElementById("status");
+const winSound = document.getElementById("winSound");
+const turnSound = document.getElementById("turnSound");
+const winPopup = document.getElementById("winPopup");
+const popup = document.getElementById("popup");
+const botSwitch = document.getElementById("botSwitch");
+const botKnob = document.getElementById("botKnob");
+const botLabel = document.getElementById("botLabel");
+const delayLabel = document.getElementById("delayLabel");
+
+/* ====== UI Draw ====== */
+function drawBoard(){
+  boardEl.innerHTML = "";
+  for(let r=0;r<4;r++){
+    for(let c=0;c<4;c++){
+      let cell = document.createElement("div");
+      cell.className = "cell";
+      cell.dataset.r = r;
+      cell.dataset.c = c;
+      cell.textContent = board[r][c];
+      cell.onclick = ()=> openPopup(r,c);
+      if(cellPlayer[r][c]===1) cell.style.color="#0288d1";
+      if(cellPlayer[r][c]===2) cell.style.color="#c62828";
+      boardEl.appendChild(cell);
+    }
+  }
+}
+drawBoard();
+
+/* ====== Helper: list all triples (a,b,c) on board matching sequence order ====== */
+function getAllTriples(){
+  const triples = [];
+  function push(a,b,c){ triples.push([a,b,c]); }
+  // Rows
+  for(let r=0;r<4;r++) for(let c=0;c<=1;c++) push([r,c],[r,c+1],[r,c+2]);
+  // Columns down
+  for(let c=0;c<4;c++) for(let r=0;r<=1;r++) push([r,c],[r+1,c],[r+2,c]);
+  // Columns up (same triples covered already by above; kept for completeness)
+  // Diagonals ↘
+  for(let r=0;r<=1;r++) for(let c=0;c<=1;c++) push([r,c],[r+1,c+1],[r+2,c+2]);
+  // Anti-diagonals ↗
+  for(let r=2;r<4;r++) for(let c=0;c<2;c++) push([r,c],[r-1,c+1],[r-2,c+2]);
+  // Right-to-left diagonals ↘ (from right side)
+  for(let r=0;r<2;r++) for(let c=3;c>1;c--) push([r,c],[r+1,c-1],[r+2,c-2]);
+  // Note: some triples may duplicate logically but that's fine
+  return triples;
+}
+
+/* ====== Popup Control ====== */
+function openPopup(r,c){
+  if(gameOver) return;
+  if(board[r][c]!=='') return;
+  if(botEnabled && currentPlayer === 2) return; // block when bot turn
+  selectedCell = {r,c};
+  popup.style.display = "flex";
+}
+function closePopup(){ popup.style.display = "none"; }
+
+/* ====== Player Move ====== */
+function selectWord(word){
+  if(!selectedCell) return;
+  board[selectedCell.r][selectedCell.c] = word;
+  cellPlayer[selectedCell.r][selectedCell.c] = currentPlayer;
+  closePopup();
+
+  const cellDiv = document.querySelector(`.cell[data-r="${selectedCell.r}"][data-c="${selectedCell.c}"]`);
+  if(cellDiv){
+    cellDiv.classList.add("bounce");
+    setTimeout(()=> cellDiv.classList.remove("bounce"),280);
+  }
+
+  drawBoard();
+  checkWinner();
+
+  if(!gameOver){
+    currentPlayer = currentPlayer===1?2:1;
+    turnIndicator.textContent = currentPlayer===1?"Player 1 এর পালা 🔵":"Player 2 এর পালা 🔴";
+    try{ turnSound.play(); }catch(e){}
+    if (botEnabled && currentPlayer === 2) {
+      setTimeout(botPlay, botDelay);
+    }
+  }
+}
+
+/* ====== Reset ====== */
+function resetBoard(){
+  board = Array.from({length:4},()=>Array(4).fill(''));
+  cellPlayer = Array.from({length:4},()=>Array(4).fill(0));
+  gameOver = false;
+  currentPlayer = 1;
+  turnIndicator.textContent = "Player 1 এর পালা 🔵";
+  statusEl.textContent = "";
+  winPopup.style.display = "none";
+  drawBoard();
+}
+
+/* ====== Winner Logic ====== */
+function checkWinner(){
+  let winTriples = [];
+  function checkTriple(a,b,c){
+    if(board[a[0]][a[1]]===seq[0] && board[b[0]][b[1]]===seq[1] && board[c[0]][c[1]]===seq[2]){
+      winTriples.push([a,b,c]);
+    }
+  }
+  const triples = getAllTriples();
+  triples.forEach(t => checkTriple(t[0],t[1],t[2]));
+
+  if(winTriples.length){
+    highlight(winTriples);
+    statusEl.textContent = "বিজয়ী! 🔥";
+    try{ winSound.play(); }catch(e){}
+    gameOver = true;
+    showWinPopup();
+    return;
+  }
+
+  // draw check
+  let emptyExists = false;
+  for(let r=0;r<4;r++) for(let c=0;c<4;c++) if(board[r][c]==='') emptyExists = true;
+  if(!emptyExists){
+    statusEl.textContent = "ড্র! ⚖️";
+    gameOver = true;
+    setTimeout(()=> {
+      showWinPopup();
+      document.getElementById('winImg').style.display = 'none';
+    }, 350);
+  }
+}
+
+function highlight(triples){
+  triples.forEach(triple=>{
+    triple.forEach(([r,c])=>{
+      const cell = document.querySelector(`.cell[data-r="${r}"][data-c="${c}"]`);
+      if(cell) cell.classList.add("winner");
+    });
+  });
+}
+
+/* ====== Win Popup ====== */
+function showWinPopup(){ 
+  const img = document.getElementById('winImg');
+  img.style.display = 'block';
+  winPopup.style.display="flex"; 
+}
+function closeWinPopup(){ winPopup.style.display="none"; resetBoard(); }
+
+/* ====== Smart Bot Logic ====== */
+
+/* Given a triple (a,b,c) and a player target (1 or 2), check if there's a single move to complete that triple for that player.
+   Returns {r,c,word} or null */
+function findCompletionFor(triple, player){
+  // triple is three coords [a,b,c] corresponding to seq positions 0,1,2
+  const [a,b,c] = triple;
+  const A = board[a[0]][a[1]];
+  const B = board[b[0]][b[1]];
+  const C = board[c[0]][c[1]];
+
+  // For player to complete, the existing placed words must match seq positions for that player's color.
+  // But we don't track which player placed which word in terms of seq - both players can place same words.
+  // So completion is independent of 'player' except we prefer completion for bot (player 2)
+  // Check three cases: if A and B match seq[0],seq[1] and C empty -> place seq[2] at C
+  if(A===seq[0] && B===seq[1] && C==='' ) return { r: c[0], c: c[1], word: seq[2] };
+  // if A empty and B===seq[1] && C===seq[2] -> place seq[0] at A
+  if(A==='' && B===seq[1] && C===seq[2]) return { r: a[0], c: a[1], word: seq[0] };
+  // if A===seq[0] && B==='' && C===seq[2] -> place seq[1] at B
+  if(A===seq[0] && B==='' && C===seq[2]) return { r: b[0], c: b[1], word: seq[1] };
+  return null;
+}
+
+/* Search for a move that will immediately create the full seq for 'actor' (actor param unused except preference order).
+   We look for any triple where two positions match seq and third is empty. Return the move {r,c,word} or null */
+function findWinningMove() {
+  const triples = getAllTriples();
+  for(const t of triples){
+    const move = findCompletionFor(t, 2);
+    if(move) return move;
+  }
+  return null;
+}
+
+/* Search for a move that will block opponent from winning next move.
+   If any triple has two matching seq words placed by opponent (i.e., same words in appropriate positions),
+   return move that fills the empty with correct word to stop them. */
+function findBlockingMove(){
+  const triples = getAllTriples();
+  for(const t of triples){
+    // We want to see if opponent (player 1) has made the two needed words in correct positions.
+    // That means the board must have seq positions where those words exist (regardless who placed them).
+    const [a,b,c] = t;
+    const A = board[a[0]][a[1]];
+    const B = board[b[0]][b[1]];
+    const C = board[c[0]][c[1]];
+    // If A and B are seq[0] and seq[1] and C empty -> opponent threatens to place seq[2]. Block by placing seq[2] at C.
+    if(A===seq[0] && B===seq[1] && C==='') return { r: c[0], c: c[1], word: seq[2] };
+    if(A==='' && B===seq[1] && C===seq[2]) return { r: a[0], c: a[1], word: seq[0] };
+    if(A===seq[0] && B==='' && C===seq[2]) return { r: b[0], c: b[1], word: seq[1] };
+  }
+  return null;
+}
+
+/* Score potential moves: for every empty cell and every possible word, simulate placing it and count how many
+   "threats" (triples closer to completion) it creates for bot. Higher score -> better. */
+function evaluateBestMove() {
+  const triples = getAllTriples();
+  const empties = [];
+  for(let r=0;r<4;r++) for(let c=0;c<4;c++) if(board[r][c]==='') empties.push({r,c});
+  let best = null;
+  for(const cell of empties){
+    for(const word of seq){
+      // simulate
+      board[cell.r][cell.c] = word;
+      // evaluate: count triples where we've advanced towards seq (i.e., matching seq positions exist)
+      let score = 0;
+      for(const t of triples){
+        const [a,b,c] = t;
+        const A = board[a[0]][a[1]];
+        const B = board[b[0]][b[1]];
+        const C = board[c[0]][c[1]];
+        // +3 if full sequence (instant win)
+        if(A===seq[0] && B===seq[1] && C===seq[2]) score += 30;
+        // +5 if two in order and third empty (threat)
+        if(A===seq[0] && B===seq[1] && C==='') score += 5;
+        if(A===' ' && B===seq[1] && C===seq[2]){} // not used
+        if(A==='' && B===seq[1] && C===seq[2]) score += 4;
+        if(A===seq[0] && B==='' && C===seq[2]) score += 4;
+        // small bonus if we placed seq[0] (starting a chain)
+        if(word===seq[0]) score += 1;
+      }
+      // revert
+      board[cell.r][cell.c] = '';
+      if(!best || score > best.score){
+        best = { r: cell.r, c: cell.c, word, score };
+      }
+    }
+  }
+  return best;
+}
+
+/* Public botPlay that orders heuristics */
+function botPlay() {
+  if (gameOver) return;
+
+  // 1) Winning move for bot
+  const win = findWinningMove();
+  if(win){
+    applyBotMove(win);
+    return;
+  }
+
+  // 2) Block opponent immediate win
+  const block = findBlockingMove();
+  if(block){
+    applyBotMove(block);
+    return;
+  }
+
+  // 3) Best heuristic move
+  const best = evaluateBestMove();
+  if(best && best.score > 0){
+    applyBotMove(best);
+    return;
+  }
+
+  // 4) fallback random
+  fallbackRandomMove();
+}
+
+/* Apply move object {r,c,word} for bot and update state */
+function applyBotMove(move){
+  if(!move) return;
+  board[move.r][move.c] = move.word;
+  cellPlayer[move.r][move.c] = 2;
+
+  const cellDiv = document.querySelector(`.cell[data-r="${move.r}"][data-c="${move.c}"]`);
+  if(cellDiv){
+    cellDiv.classList.add("bounce");
+    setTimeout(()=> cellDiv.classList.remove("bounce"),280);
+  }
+
+  drawBoard();
+  checkWinner();
+
+  if(!gameOver){
+    currentPlayer = 1;
+    turnIndicator.textContent = "Player 1 এর পালা 🔵";
+    try{ turnSound.play(); }catch(e){}
+  }
+}
+
+/* fallback random move */
+function fallbackRandomMove(){
+  let empty = [];
+  for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) {
+          if (board[r][c] === '') empty.push({ r, c });
+      }
+  }
+  if (empty.length === 0) return;
+  let pick = empty[Math.floor(Math.random() * empty.length)];
+  // Prefer placing middle word sometimes for unpredictability
+  let wordIdx = Math.random() < 0.4 ? 1 : Math.floor(Math.random() * 3);
+  let word = seq[wordIdx];
+  applyBotMove({ r: pick.r, c: pick.c, word });
+}
+
+/* ====== Bot Toggle UI ====== */
+function toggleBot(){
+  botEnabled = !botEnabled;
+  if(botEnabled){
+    botSwitch.classList.add('on');
+    botKnob.classList.add('on');
+    botLabel.textContent = 'ON';
+    botSwitch.style.background = '#66bb6a';
+    botKnob.style.left = '22px';
+  } else {
+    botSwitch.classList.remove('on');
+    botKnob.classList.remove('on');
+    botLabel.textContent = 'OFF';
+    botSwitch.style.background = '#bdbdbd';
+    botKnob.style.left = '2px';
+  }
+  if (!gameOver && botEnabled && currentPlayer === 2) {
+    setTimeout(botPlay, botDelay);
+  }
+}
+
+/* ====== Delay Control ====== */
+function updateDelay(v){
+  botDelay = Number(v);
+  delayLabel.textContent = botDelay + "ms";
+}
+
+/* ====== Init visuals ====== */
+if(botEnabled){
+  botSwitch.style.background = '#66bb6a';
+  botKnob.style.left = '22px';
+} else {
+  botSwitch.style.background = '#bdbdbd';
+  botKnob.style.left = '2px';
+}
+delayLabel.textContent = botDelay + "ms";
+document.getElementById('delayRange').value = botDelay;
+
+</script>
+</body>
+</html>
